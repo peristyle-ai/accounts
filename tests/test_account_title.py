@@ -146,7 +146,7 @@ def _bank_details_block(text):
 # ---------------------------------------------------------------------
 
 def test_the_domestic_block_prints_the_registered_title():
-    """Michael's change: the domestic Bank Details block must not give
+    """The domestic Bank Details block must not give
     the payer a different name for the same account."""
     pdf = generate_invoice_pdf(_user(), _invoice())
     block = _bank_details_block(extract_text(pdf.getvalue()))

@@ -649,7 +649,7 @@ def invoices():
 
     invoices = query.order_by(Invoice.invoice_date.desc()).all()
     # 2026-11-02: the receivables worklist (money IN) — the mirror of the
-    # expenses' "Payment Due" table. Jessica's ask: "similar to expenses we
+    # expenses' "Payment Due" table. The operator's ask: "similar to expenses we
     # can have pending and received payment options", so a client invoice
     # is PENDING until the money lands, then RECEIVED.
     receivables = _receivables_context(
@@ -919,9 +919,9 @@ def delete_invoice(invoice_id):
 
 
 # =====================================================================
-# Receivables worklist (2026-11-02, Jessica) — money IN
+# Receivables worklist (2026-11-02) — money IN
 # ---------------------------------------------------------------------
-# Jessica: "similar to expenses we can have pending and received payment
+# The ask: "similar to expenses we can have pending and received payment
 # options". The expenses side has the "Payment Due" table with a Paid
 # button; this is the same idea for client invoices: a PENDING invoice
 # until the money lands, then RECEIVED.
@@ -938,7 +938,7 @@ def delete_invoice(invoice_id):
 # =====================================================================
 
 # =====================================================================
-# Receivables worklist (2026-11-02, Jessica) — money IN
+# Receivables worklist (2026-11-02) — money IN
 # ---------------------------------------------------------------------
 # The statuses an invoice can be set to from the HMI form. "paid" is NOT
 # in the list: a paid invoice is paid_at IS NOT NULL, which the Received

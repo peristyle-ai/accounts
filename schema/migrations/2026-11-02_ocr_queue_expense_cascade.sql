@@ -1,7 +1,7 @@
 -- Migration: ocr_queue.expense_id -> ON DELETE CASCADE
 -- Date: 2026-11-02
 --
--- The canonical schema (schema/init.sql, both larkins/main and
+-- The canonical schema (schema/init.sql, on the deployed main and
 -- origin/main) already declares:
 --
 --   expense_id VARCHAR(36) NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,

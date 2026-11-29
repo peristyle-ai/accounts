@@ -9,7 +9,7 @@
 --   psycopg2.errors.NotNullViolation: null value in column
 --   "customer_id" of relation "invoices" violates not-null constraint
 --
--- The canonical schema (schema/init.sql, both larkins/main and
+-- The canonical schema (schema/init.sql, on the deployed main and
 -- origin/main) already declares it nullable:
 --
 --   customer_id VARCHAR(36) REFERENCES customers(id) ON DELETE RESTRICT,

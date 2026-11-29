@@ -515,7 +515,7 @@ def main():
     hours_per_day = Decimal(str(jp.HOURS_PER_DAY))
     # The employee's own arrangement is the DEFAULT for days, rate and net.
     # They were hardcoded here (5 days, $50/hr, $1,508.13 net) which meant a
-    # change of hours -- Jessica dropping to 3 days a week on 2026-11-10 --
+    # change of hours -- the employee dropping to 3 days a week on 2026-11-10 --
     # was invisible to the timer: it would have carried on paying the old
     # full-time week. An explicit flag still wins, so a one-off
     # correction is still possible, but the standing answer lives in ONE

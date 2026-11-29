@@ -1,1 +1,1 @@
-fix(expenses): POST /api/expenses no longer 500s on every call
+fix(scrub): no names in the tip, and a gate that can see an attributed first name
