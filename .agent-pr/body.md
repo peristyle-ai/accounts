@@ -1,57 +1,82 @@
 ## What
 
-`POST /api/expenses` answered **HTTP 500 on every call**, on `main` as
-well as on every open branch.
+Two things, and the second is the one that matters.
 
-The route has passed `project_code` / `project_name` / `attachment_sha256`
-to the `Expense` constructor since 2026-09-24 and 2026-09-25. The ORM
-model never grew those attributes and **no migration ever created the
-columns**, so SQLAlchemy rejected the unmapped kwargs:
+**1. The tip is scrubbed.** Ten comments across seven files carried a
+person's first name. They are now described instead of attributed:
 
-```
-TypeError: 'project_code' is an invalid keyword argument for Expense
-```
+- `app/hmi/routes.py` - four comments; the receivables worklist's
+  header, the sentence that records where the feature came from, and
+  the line that quotes the requirement. Each now says "the operator"
+  or "the ask".
+- `app/hmi/templates/_receivables_partial.html` and
+  `app/hmi/templates/invoices.html` - the same header and the same
+  attribution.
+- `schema/migrations/2026-11-02_invoice_customer_id_nullable.sql` and
+  `schema/migrations/2026-11-02_ocr_queue_expense_cascade.sql` - a
+  reference to a branch named after the owner, which reads "on the
+  deployed main and origin/main" now.
+- `scripts/run_weekly_payroll.py` - the comment that records why the
+  days/rate/net defaults changed.
+- `tests/test_account_title.py` - a docstring that opened with the
+  owner's name.
 
-The route is the documented way to add an expense — the PWA's "add
-expense" button and the mail intake both POST to it — so this takes out
-expense creation for the whole installation, not just one caller.
+**2. The gate can now SEE that shape.** This is the part that stops it
+happening again, and it is why this is a PR rather than a one-off edit.
 
-## The fix
+`scripts/check_no_identifiers.py` reported **GREEN** on every one of
+those trees. Two rules had been looking for a name and neither could
+see these:
 
-- `app/models/expense.py` grows the three columns (nullable).
-- `schema/migrations/2026-11-23_add_expense_project_fields.sql` creates
-  them in the `accounts` schema (nullable, additive, idempotent).
+- the name-shaped rule matches **two** capitalised words, so a **lone**
+  first name can never match it;
+- the contact-keyword rule needs "CEO" or "Attn" **on the same line**,
+  and a comment is not a contact.
 
-The route is unchanged: it already validated and meant to store these
-fields, and nothing else in the app referenced them.
+So a comment that attributed an idea to a person by first name was
+invisible to both. Two new rules match the SHAPE instead:
 
-## Evidence
+- a possessive capitalised word in front of an attribution noun
+  ("X's ask", "X's change");
+- a comment line that is a bare capitalised word followed by a colon
+  ("X: ...").
 
-Found by running the mail intake against the live mailbox: ten
-`POST /api/expenses` calls, ten HTTP 500s. The store was read BEFORE
-retrying anything — the row count was unchanged, so the 500 meant "no
-write", not "a write that needs repeating".
+Both run over the whole file rather than line by line, so an
+attribution split across two comment lines is still seen.
 
-After the migration was applied (against a `pg_dump` backup of the
-`accounts` schema) and the service restarted, the same ten calls created
-ten expenses, and the public `/health` returns 200.
+## The allowlist, and why it is long
 
-`tests/test_expense_create_route.py` pins it, and the check is
-**structural rather than a snapshot**: every kwarg the route passes to the
-constructor must be a mapped attribute of the model, so the next field
-added to the route fails the test until the model and the database grow
-to match. The defect was reintroduced and the tests were shown to fail
-(2 failed) before the fix was restored.
+A rule that fires on every capitalised word in a comment is a rule
+nobody reads, so the ordinary words that shape produces are named
+explicitly: "Employee's", "Xero's", "Python's", "Usage:", "Note:",
+"Date:", "Schedule:", "Portal:" and the rest. Every entry is a
+product, a role, a language or a documentation heading - not a person.
+**THE SOURCE OF THE GATE MUST NOT CARRY WHAT THE GATE REFUSES**, so
+the self-test assembles its samples from parts and the gate's own
+comments spell their examples as placeholders.
 
-## Notes for review
+## Proven
 
-- The migration is applied to the live database already. It is additive
-  and idempotent, so re-running it is a no-op.
-- `accounts.expenses` gains three nullable columns and two indexes; no
-  other table is touched.
-- This branch is stacked on `fix/payroll-reopen-remote-addr` (which is
-  itself stacked on the payroll and invoice branches), because the
-  production checkout is on that stack and the payroll timer runs from
-  the checkout. **Do not move the production checkout to `main` until
-  the payroll PR is merged** — `main` still carries the hardcoded
-  five-day payroll defaults.
+- The new rules fire on the pre-scrub tree: **three findings** at
+  `ce26bc5`, one per leak shape.
+- The scrubbed tree is **GREEN** (195 tracked files, 0 findings).
+- **Three mutations, each caught**: restoring the possessive
+  attribution, restoring the bare-word attribution (with and without a
+  quotation), and restoring the docstring attribution each fail the
+  scan.
+- Removing the rule body makes the **self-test fail** (2 failures).
+- Full suite: **589 passed, 4 skipped**, live-prod counts unchanged
+  (228 expenses, 23 invoices, 7 customers) and the business address
+  intact.
+- Secret scan green (tree + full history + commit messages).
+
+## What this does NOT fix
+
+The **history** still carries the names: a fresh clone of `main` has
+them in 22 of its 68 commits, and `refs/pull/*` still serve them. A
+tree rewrite cannot reach an unreachable commit - that needs the
+history rewrite plus GitHub Support, which is a separate decision and
+a separate piece of work.
+
+This PR makes the **tip** clean and makes the gate blind to that
+shape no longer. It does not make the repository's history clean.

@@ -127,6 +127,98 @@ ALLOWED_STREET_ADDRESSES = {
 NAME_SHAPED_RE = re.compile(
     r"\b([A-Z][a-z]{2,15}) ([A-Z][a-z]{2,15})\b"
 )
+# ---------------------------------------------------------------------------
+# A FIRST NAME used as an ATTRIBUTION -- the shape that leaked twice.
+#
+# WHY THIS EXISTS: two of the names this gate was supposed to keep out of
+# the tree were there because a COMMENT attributed an idea to a person by
+# first name: "X's ask: ..." and "X: \"quoted requirement\"". Both are a
+# SINGLE capitalised word with no second name beside it, so the
+# name-shaped rule (which needs TWO capitalised words) could not see them,
+# and the contact-keyword rule (which needs "CEO" or "Attn" on the same
+# line) could not either -- a comment is not a contact.
+#
+# The rule matches the SHAPE (a possessive capitalised word in front of an
+# attribution noun, or a comment line that is a bare capitalised word
+# followed by a colon and a quotation) and the allowlists below name the
+# ordinary words the shape produces: "Employee's", "Xero's", "Python's",
+# "Usage:", "Note:", "Date:". A first name in that position is none of
+# them.
+#
+# THE SOURCE OF THE GATE MUST NOT CARRY WHAT THE GATE REFUSES, so the
+# self-test assembles its samples from parts and the allowlist below
+# spells its entries in full -- they are ordinary English and product
+# names, not anyone here.
+# ---------------------------------------------------------------------------
+
+# The attribution nouns that make "X's <noun>" an attribution rather
+# than ordinary prose. Without one of these the rule fires on every
+# possessive in the repository, which is a scan nobody reads.
+_ATTRIBUTION_NOUNS = (
+    "ask", "asks", "asked", "request", "requests", "requested",
+    "note", "notes", "comment", "comments", "review", "reviews",
+    "feedback", "idea", "ideas", "instruction", "instructions",
+    "preference", "preferences", "decision", "decisions", "change",
+    "changes", "requirement", "requirements", "point", "points",
+    "question", "questions", "reply", "answer", "direction",
+    "directions", "advice", "input", "thought", "thoughts",
+)
+_ATTRIBUTION_NOUN_RE = "|".join(_ATTRIBUTION_NOUNS)
+
+# "<Name>'s ask:" -- a possessive capitalised word in front of an
+# attribution noun. The example is spelled as a PLACEHOLDER on purpose:
+# the source of the gate must not carry what the gate refuses.
+_ATTRIBUTED_POSSESSIVE_RE = re.compile(
+    r"\b([A-Z][a-z]{2,15})'(?:s|\s+(?:asked|says|said))\s+(?:"
+    + _ATTRIBUTION_NOUN_RE + r")\b"
+)
+
+# "<Name>: ..." -- a comment line that is a bare capitalised word
+# followed by a colon. The allowlist below carries the documentation
+# headings that shape produces ("Usage:", "Note:", "Date:"). The quotation is what
+# makes it an attribution rather than a section heading.
+#
+# MULTILINE is not optional here: without it the "^" matches only the
+# START OF THE FILE, so the rule silently never fires on any line but
+# the first -- and a rule that never fires looks exactly like a rule
+# that finds nothing.
+_ATTRIBUTED_LINE_RE = re.compile(
+    r"^\s*(?:#|//|--|\*)\s*([A-Z][a-z]{2,15}):",
+    re.MULTILINE,
+)
+
+# Ordinary words the two shapes above produce. Every one of these is a
+# product, a role, a language or a documentation heading -- not a
+# person. The list is long on purpose: a gate that cries wolf is a gate
+# that gets switched off.
+ALLOWED_ATTRIBUTION_WORDS = {
+    # roles and parties
+    "Employee", "Employer", "Customer", "Client", "User", "Owner",
+    "Operator", "Provider", "Business", "Company", "Tenant", "Agent",
+    "Admin", "Developer", "Staff", "Team", "Author", "Reviewer",
+    # products, services and formats
+    "Xero", "Python", "Flask", "Tesseract", "Peristyle", "Standard",
+    "Aussuper", "AusSuper", "ATO", "NAB", "ABA", "STP", "CSV", "PDF",
+    "SMS", "HTTP", "JSON", "SQL", "API", "HTML", "CSS", "CSV",
+    "Payroll", "Super", "Superannuation", "Receivables", "Expenses",
+    "Invoice", "Invoices", "Quote", "Quotes", "Customer", "Employee",
+    "Payment", "Payments", "Payslip", "Payslips", "Expense", "Expenses",
+    "Super", "Bank", "Banks", "Gst", "GST", "Abn", "ABN",
+    # documentation headings and ordinary prose
+    "Usage", "Note", "Notes", "Date", "Default", "Defaults", "Migration",
+    "Nullable", "Idempotent", "Idempotency", "Money", "Normalise",
+    "Convenience", "Confidence", "Critically", "Ports", "Returns",
+    "Example", "Examples", "Layout", "Reason", "Routes", "Endpoints",
+    "Safety", "Body", "Output", "Status", "Auth", "Destination",
+    "Schema", "Columns", "Precedence", "Environment", "Mutable",
+    "Portal", "Schedule",
+    "Documentation", "Optional", "Response", "Options", "Values",
+    "Covers", "Covered", "Coverage", "Paragraph", "Section", "Step",
+    "Steps", "Why", "What", "Where", "When", "How", "Which", "Who",
+    "Note", "Warning", "Caution", "TODO", "FIXME", "XXX", "See",
+    "Each", "Both", "Every", "Any", "All", "One", "Two", "Three",
+}
+
 # A QUOTED pair of capitalised words -- a name written as an EXAMPLE.
 #
 # WHY THIS EXISTS: the scanner's own comment once used two real people's
@@ -287,6 +379,25 @@ def scan_text(rule: str, path: str, text: str, findings: list[Finding]) -> None:
     # comment lines -- and the contact-context requirement of the "name"
     # rule is deliberately absent, because the leak this catches was in
     # a comment explaining a regex.
+    # A first name used as an ATTRIBUTION. This runs over the whole text
+    # rather than line by line, because the possessive can be split across
+    # two comment lines -- and a per-line regex cannot see that.
+    for m in _ATTRIBUTED_POSSESSIVE_RE.finditer(text):
+        word = m.group(1)
+        if word in ALLOWED_ATTRIBUTION_WORDS:
+            continue
+        line_no = text.count("\n", 0, m.start()) + 1
+        findings.append(Finding(rule, path, line_no,
+                                f"attributed first name {word!r}"))
+
+    for m in _ATTRIBUTED_LINE_RE.finditer(text):
+        word = m.group(1)
+        if word in ALLOWED_ATTRIBUTION_WORDS:
+            continue
+        line_no = text.count("\n", 0, m.start()) + 1
+        findings.append(Finding(rule, path, line_no,
+                                f"attributed first name {word!r}"))
+
     for m in _QUOTED_NAME_RE.finditer(text):
         phrase = f"{m.group(1)} {m.group(2)}"
         if phrase in ALLOWED_QUOTED_PAIRS or phrase in NAME_STOPWORDS:
@@ -476,6 +587,9 @@ _DOMAIN = "northwind" + "-trading.example"
 _LEAD = "le" + "ad"
 _PERSON = "Ameli" + "a Hart" + "ley"
 _PERSON2 = "Jord" + "an Va" + "le"
+# A FIRST NAME on its own -- the shape of an attribution in a
+# comment. Assembled from parts, like every other sample here.
+_FIRSTNAME = "Wil" + "liam"
 _ACCOUNT = "some" + "user"
 # A house number and a street NAME, assembled from parts so the source
 # of the gate does not itself carry a real address.
@@ -502,6 +616,15 @@ SELF_TEST_CASES = [
     # Single quotes, and no trailing punctuation: the shape must not
     # depend on how the example was punctuated.
     ("quoted_name", "e.g. '" + _PERSON2 + "'"),
+    # A FIRST NAME used as an ATTRIBUTION -- the shape that leaked twice
+    # on this repository, in a comment, with no surname beside it and no
+    # contact keyword on the line. The samples are assembled from parts
+    # so the source of the gate does not itself carry a name.
+    ("attributed_name", _FIRSTNAME + "'s ask: \"a requirement\""),
+    ("attributed_name", "# " + _FIRSTNAME + ': "a requirement"'),
+    # The same shape WITHOUT a quotation. If the rule quietly required
+    # one, it would stop matching the leak -- so the case is here.
+    ("attributed_name", "# " + _FIRSTNAME + ": a requirement"),
     # A real street address, in the exact shape the business's own
     # address had. The source of the gate must not carry the address
     # itself, so the sample is assembled from parts.
@@ -535,6 +658,9 @@ def self_test() -> int:
         'absolute: "/home/somewhere/uploads/receipts/x.jpg"',
         "Open the Original receipt, Payment Reference and Bank Reference",
         "The Request was for a quote; the customer name is stored, not here",
+        # A DESCRIBED attribution -- "the operator's ask" -- is how a
+        # comment should attribute an idea. The rule must NOT fire on it.
+        "# The operator\'s ask: \"a requirement\"",
     ]
     for sample in placeholders:
         local: list[Finding] = []
