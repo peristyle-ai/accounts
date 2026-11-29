@@ -1,1 +1,1 @@
-feat(pdf): phone numbers on customer documents become international
+feat(pdf): one account title, and registered business address, on customer documents
