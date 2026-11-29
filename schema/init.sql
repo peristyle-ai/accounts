@@ -171,13 +171,31 @@ CREATE TABLE IF NOT EXISTS expenses (
     -- See schema/migrations/2026-10-26_add_sender_to_expenses.sql.
     submitted_by VARCHAR(120),
     submitted_phone VARCHAR(32),
-    submitted_at TIMESTAMPTZ
+    submitted_at TIMESTAMPTZ,
+    -- 2026-11-23: the three fields the create route has been passing
+    -- since 2026-09-24 / 2026-09-25, and the model never grew. The
+    -- route is the documented way to add an expense, so without these
+    -- POST /api/expenses answered HTTP 500 on every call.
+    -- See schema/migrations/2026-11-23_add_expense_project_fields.sql.
+    --   project_code      VARCHAR(50)   CRM lead ref ('LD-YYYY-NNNNNN'),
+    --                                optional, NULL for overhead
+    --   project_name      VARCHAR(255)  human-readable label, denormalised
+    --                                from the CRM lead.name at ingest time
+    --   attachment_sha256 VARCHAR(64)   sha256 of the receipt bytes, for
+    --                                receipt dedup (ingest_receipt)
+    project_code VARCHAR(50),
+    project_name VARCHAR(255),
+    attachment_sha256 VARCHAR(64)
 );
 
 CREATE INDEX IF NOT EXISTS idx_expenses_user_id ON expenses(user_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_expense_date ON expenses(expense_date);
 CREATE INDEX IF NOT EXISTS idx_expenses_created_at ON expenses(created_at);
 CREATE INDEX IF NOT EXISTS idx_expenses_requires_review ON expenses(requires_review);
+-- 2026-11-23: the model indexes these two (index=True), so the
+-- standalone schema has to carry the indexes too.
+CREATE INDEX IF NOT EXISTS idx_expenses_project_code ON expenses(project_code);
+CREATE INDEX IF NOT EXISTS idx_expenses_attachment_sha256 ON expenses(attachment_sha256);
 
 -- Customers table (defined BEFORE invoices because invoices.customer_id FKs to it)
 -- 2026-09-17: address split into structured columns (line1, line2, city, state,
